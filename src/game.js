@@ -213,6 +213,22 @@ for (const exit of roadExits) {
   scene.add(sign);
 }
 
+// Rain leaves irregular reflective patches on the driving surface.
+const puddleGeometry = new THREE.PlaneGeometry(1, 1);
+const puddleMaterial = new THREE.MeshPhysicalMaterial({ color: '#536b70', roughness: .09, metalness: .14, clearcoat: 1, clearcoatRoughness: .08, transparent: true, opacity: .56, depthWrite: false });
+const puddles = new THREE.InstancedMesh(puddleGeometry, puddleMaterial, 420);
+const puddleTransform = new THREE.Object3D();
+const puddleRandom = seeded(74129);
+for (let i = 0; i < 420; i++) {
+  const z = 390 - puddleRandom() * 28000;
+  const side = puddleRandom() > .5 ? 1 : -1;
+  puddleTransform.position.set(roadCenter(z) + side * (.45 + puddleRandom() * 4.2), -.145, z);
+  puddleTransform.rotation.set(-Math.PI / 2, (puddleRandom() - .5) * .3, 0);
+  puddleTransform.scale.set(.45 + puddleRandom() * 2.8, .35 + puddleRandom() * 1.4, 1);
+  puddleTransform.updateMatrix(); puddles.setMatrixAt(i, puddleTransform.matrix);
+}
+puddles.visible = false; scene.add(puddles);
+
 for (let i = 0; i < 16; i++) {
   const z = -450 - i * 1050;
   const side = i % 2 ? 1 : -1;
@@ -423,10 +439,14 @@ function setVisualLevel(level) {
   scene.fog.density = .00135 + state.visualLevel * .000045;
   sun.intensity = 2.65 + state.visualLevel * .055;
   rain.visible = state.rain && state.visualLevel >= 4;
+  puddles.visible = state.rain && state.visualLevel >= 5;
   toast(`VISUAL LEVEL ${state.visualLevel}`);
 }
 function toggleWeather() {
   state.rain = !state.rain; rain.visible = state.rain && state.visualLevel >= 4;
+  puddles.visible = state.rain && state.visualLevel >= 5;
+  mats.asphalt.roughness = state.rain ? .38 : .96;
+  mats.asphalt.color.set(state.rain ? '#202b2d' : '#343a38');
   ui.weatherStatus.textContent = state.rain ? 'RAIN' : 'DRY';
   toast(state.rain ? 'RAIN ON · ROAD CONDITIONS WET' : 'RAIN OFF · ROAD DRYING');
 }

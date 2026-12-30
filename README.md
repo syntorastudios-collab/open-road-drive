@@ -1,8 +1,10 @@
 # RYNX — Open Road
 
-RYNX is a browser-based countryside driving game built with Three.js. It uses a procedural winding road and rolling terrain, layered hills, forests, shrubs, rocks, atmospheric sky and clouds, a custom red sports car, and moving traffic.
+RYNX is a browser-based countryside driving game built with Three.js. The road takes a different winding route each session and has signed scenic exits that branch away from the main road and rejoin it. The landscape includes rolling terrain, forests, shrubs, rocks, atmospheric sky and clouds, a custom red sports car, and moving traffic.
 
 Choose **Free Drive** or **Police Pursuit** on the start screen. Pursuit mode puts flashing police cars in front of and behind the player; they move to keep up with the chase.
+
+To take a signed exit, steer toward its branch as you reach the split. The branch follows its own curve before returning to the main road.
 
 ## Run it locally
 

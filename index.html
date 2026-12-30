@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#101510" />
+    <meta name="description" content="RYNX — a free-roaming countryside driving game in your browser." />
+    <title>RYNX — Open Road</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main id="game" aria-label="RYNX driving game">
+      <canvas id="scene" aria-label="3D countryside driving view"></canvas>
+      <div class="vignette" aria-hidden="true"></div>
+      <header class="topbar">
+        <a class="wordmark" href="#" aria-label="RYNX home">RYN<span>X</span><i></i></a>
+        <div class="top-meta"><span class="live-dot"></span><span id="statusText">WORLD READY</span><span class="meta-divider"></span><span>FREE DRIVE</span></div>
+        <button id="pauseBtn" class="icon-button" aria-label="Pause game" title="Pause (Esc)"><span class="pause-icon">Ⅱ</span></button>
+      </header>
+      <section class="hero" id="startScreen">
+        <div class="hero-copy">
+          <div class="eyebrow"><span>01</span><span class="eyebrow-line"></span><span>OPEN ROAD SERIES</span></div>
+          <h1>FIND YOUR<br /><em>OWN LINE.</em></h1>
+          <p>Leave the noise behind. The road is yours.</p>
+          <button id="playBtn" class="primary-button"><span>START DRIVE</span><b>↗</b></button>
+          <div class="hero-foot"><span>NO DESTINATION<br />REQUIRED</span><span class="foot-rule"></span><span>BUILT FOR<br />THE LONG WAY</span></div>
+        </div>
+        <div class="hero-side"><span>COUNTRYSIDE / 01</span><span>EST. 06:42 AM</span></div>
+      </section>
+      <section class="hud hidden" id="hud" aria-live="polite">
+        <div class="hud-top-left"><span class="hud-label">DISTANCE</span><strong><span id="distance">0.00</span><small> KM</small></strong></div>
+        <div class="hud-top-right"><span class="hud-label">DRIVE MODE</span><strong id="driveState">CRUISE</strong></div>
+        <div class="speed-block"><div class="speed-line"><span id="speed">000</span><small>KM/H</small></div><div class="speed-meter"><i id="speedFill"></i></div><div class="gear-line"><span>GEAR</span><b id="gear">N</b><span class="rpm-label">RPM</span><b id="rpm">0.0</b></div></div>
+        <div class="hud-bottom"><div class="camera-readout"><span class="hud-label">CAMERA</span><strong id="cameraMode">CHASE</strong><span class="key-hint">C TO CHANGE</span></div><div class="hud-tip" id="hudTip">WASD <span>/</span> DRIVE&nbsp;&nbsp; SPACE <span>/</span> HANDBRAKE&nbsp;&nbsp; R <span>/</span> RESET</div><button id="hudPause" class="icon-button small" aria-label="Pause game">Ⅱ</button></div>
+      </section>
+      <section id="pauseScreen" class="overlay hidden">
+        <div class="pause-card"><div class="eyebrow"><span>RYNX / SESSION</span></div><h2>TAKE A<br /><em>BREATHER.</em></h2><p>Your road will be here.</p><button id="resumeBtn" class="primary-button"><span>RESUME DRIVE</span><b>↗</b></button><button id="resetBtn" class="text-button">RESTART RUN <span>↻</span></button></div>
+      </section>
+      <section id="loadingScreen" class="loading hidden"><div class="loader-mark">RYN<span>X</span></div><div class="loader-track"><i></i></div><span>PREPARING THE ROAD</span></section>
+      <div class="mobile-controls hidden" id="mobileControls" aria-label="Touch driving controls">
+        <div class="steer-pads"><button data-control="left" aria-label="Steer left">←</button><button data-control="right" aria-label="Steer right">→</button></div>
+        <div class="drive-pads"><button data-control="brake" class="brake" aria-label="Brake and reverse">BRAKE</button><button data-control="handbrake" class="handbrake" aria-label="Handbrake">HB</button><button data-control="accelerate" class="accelerate" aria-label="Accelerate">GO <span>↑</span></button></div>
+      </div>
+      <div class="toast" id="toast" role="status"></div>
+      <footer class="corner-note"><span>RYNX</span><span>TAKE THE SCENIC ROUTE</span></footer>
+    </main>
+    <script type="module" src="/src/game.js"></script>
+  </body>
+</html>
+

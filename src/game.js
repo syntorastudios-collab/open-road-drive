@@ -13,6 +13,8 @@ const ui = {
   cameraMode: document.querySelector('#cameraMode'), status: document.querySelector('#statusText'),
   toast: document.querySelector('#toast'), healthText: document.querySelector('#healthText'),
   healthFill: document.querySelector('#healthFill'), impact: document.querySelector('#impactFlash'),
+  modeText: document.querySelector('#modeText'), liveScore: document.querySelector('#liveScore'),
+  leaderboard: document.querySelector('#leaderboardList'), personalBest: document.querySelector('#personalBest'),
 };
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -271,6 +273,29 @@ const traffic = Array.from({ length: 14 }, (_, i) => {
   return item;
 });
 
+function makePoliceCar() {
+  const group = makeTrafficCar('#101719');
+  const white = new THREE.MeshStandardMaterial({ color: '#e4e3d8', metalness: 0.15, roughness: 0.48 });
+  for (const side of [-1, 1]) {
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.24, 1.12), white);
+    door.position.set(side * 0.985, 0.83, 0.16); door.castShadow = true; group.add(door);
+  }
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.12, 0.2), new THREE.MeshStandardMaterial({ color: '#161919', roughness: 0.4 }));
+  bar.position.set(0, 1.61, -0.2); group.add(bar);
+  const redSiren = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.14, 0.21), new THREE.MeshStandardMaterial({ color: '#ff3026', emissive: '#ff1b10', emissiveIntensity: 0.2 }));
+  const blueSiren = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.14, 0.21), new THREE.MeshStandardMaterial({ color: '#268cff', emissive: '#0878ff', emissiveIntensity: 0.2 }));
+  redSiren.position.set(-0.25, 1.69, -0.2); blueSiren.position.set(0.25, 1.69, -0.2);
+  group.add(redSiren, blueSiren);
+  return { group, sirens: [redSiren.material, blueSiren.material] };
+}
+const policeCars = [
+  { ...makePoliceCar(), role: 'front', offset: 82, laneOffset: 1.65, z: -114, pulse: 0.1 },
+  { ...makePoliceCar(), role: 'front', offset: 178, laneOffset: -3.2, z: -232, pulse: 1.5 },
+  { ...makePoliceCar(), role: 'behind', offset: 64, laneOffset: -1.65, z: 116, pulse: 2.8 },
+  { ...makePoliceCar(), role: 'behind', offset: 148, laneOffset: 3.2, z: 211, pulse: 4.2 },
+];
+for (const police of policeCars) { police.group.visible = false; scene.add(police.group); }
+
 // Small roadside stones, placed deterministically along the route.
 const rocks = new THREE.Group();
 const rockCount = 180;
@@ -298,7 +323,7 @@ for (let i = 0; i < 26; i++) {
 }
 scene.add(clouds);
 
-const state = { started: false, paused: false, immobilized: false, speed: 0, distance: 0, positionZ: 0, lane: 0, steer: 0, heading: 0, cameraIndex: 0, handbrake: false, health: 100, collisionCooldown: 0, hitFlash: 0 };
+const state = { started: false, paused: false, immobilized: false, pursuit: false, speed: 0, distance: 0, positionZ: 0, lane: 0, steer: 0, heading: 0, cameraIndex: 0, handbrake: false, health: 100, collisionCooldown: 0, hitFlash: 0, maxSpeedKmh: 0, pursuitTime: 0, runRecorded: false };
 const cameraModes = ['CHASE', 'HOOD'];
 const keys = new Set();
 const touch = { left: false, right: false, accelerate: false, brake: false, handbrake: false };
@@ -307,15 +332,51 @@ function toast(message) { ui.toast.textContent = message; ui.toast.classList.add
 function isDown(...codes) { return codes.some(code => keys.has(code)); }
 function isMobile() { return matchMedia('(pointer: coarse)').matches || window.innerWidth < 700; }
 
+const scoreStorageKey = 'rynx-local-scoreboard-v1';
+function readScores() {
+  try { const saved = JSON.parse(localStorage.getItem(scoreStorageKey) || '[]'); return Array.isArray(saved) ? saved.filter(item => Number.isFinite(item.score)).slice(0, 5) : []; }
+  catch { return []; }
+}
+function formatScore(score) { return Math.max(0, Math.round(score)).toLocaleString('en-US').padStart(6, '0'); }
+function currentScore() { return Math.round(state.distance * 1000 + state.maxSpeedKmh * 3 + (state.pursuit ? state.pursuitTime * 30 : 0)); }
+function renderScores() {
+  const scores = readScores(); ui.leaderboard.replaceChildren();
+  if (!scores.length) {
+    const empty = document.createElement('li'); empty.className = 'empty-score'; empty.textContent = 'No runs yet. Set the first record.'; ui.leaderboard.append(empty);
+    ui.personalBest.textContent = '000000'; return;
+  }
+  scores.forEach((entry, index) => {
+    const row = document.createElement('li');
+    const rank = document.createElement('span'); rank.className = 'rank'; rank.textContent = `#${index + 1}`;
+    const mode = document.createElement('span'); mode.textContent = entry.mode === 'police' ? 'PURSUIT' : 'FREE DRIVE';
+    const points = document.createElement('span'); points.className = 'score'; points.textContent = formatScore(entry.score);
+    const meta = document.createElement('span'); meta.className = 'run-meta'; meta.textContent = `${Number(entry.distance || 0).toFixed(2)} KM  ·  ${Math.round(entry.maxSpeed || 0)} KM/H TOP`;
+    row.append(rank, mode, points, meta); ui.leaderboard.append(row);
+  });
+  ui.personalBest.textContent = formatScore(scores[0].score);
+}
+function recordRun() {
+  if (!state.started || state.runRecorded || (state.distance < 0.02 && state.maxSpeedKmh < 5)) return;
+  state.runRecorded = true;
+  const entry = { score: currentScore(), distance: state.distance, maxSpeed: state.maxSpeedKmh, mode: state.pursuit ? 'police' : 'free', date: Date.now() };
+  const scores = [...readScores(), entry].sort((a, b) => b.score - a.score).slice(0, 5);
+  try { localStorage.setItem(scoreStorageKey, JSON.stringify(scores)); } catch { /* Keep the run playable when storage is unavailable. */ }
+  renderScores();
+}
+renderScores();
+
 function startDrive() {
   state.started = true; state.paused = false;
+  state.runRecorded = false; state.maxSpeedKmh = 0; state.pursuitTime = 0;
+  ui.modeText.textContent = state.pursuit ? 'POLICE PURSUIT' : 'FREE DRIVE';
+  for (const police of policeCars) police.group.visible = state.pursuit;
   document.querySelector('#loadingScreen').classList.remove('hidden');
   setTimeout(() => {
     document.querySelector('#loadingScreen').classList.add('hidden');
     startScreen.classList.add('hidden'); hud.classList.remove('hidden');
     mobileControls.classList.toggle('hidden', !isMobile());
-    ui.status.textContent = 'ON THE ROAD';
-    toast('GOOD MORNING. TAKE IT EASY.');
+    ui.status.textContent = state.pursuit ? 'PURSUIT ACTIVE' : 'ON THE ROAD';
+    toast(state.pursuit ? 'POLICE PURSUIT · WATCH YOUR MIRRORS' : 'GOOD MORNING. TAKE IT EASY.');
     canvas.focus?.();
   }, 700);
 }
@@ -331,11 +392,18 @@ function setHealth(value) {
   ui.healthFill.classList.toggle('warning', state.health <= 35);
 }
 function resetCar() {
+  recordRun();
   state.speed = 0; state.distance = 0; state.positionZ = 0; state.lane = 0; state.steer = 0; state.heading = 0;
   state.immobilized = false; state.paused = false; state.collisionCooldown = 0; state.hitFlash = 0;
+  state.maxSpeedKmh = 0; state.pursuitTime = 0; state.runRecorded = false;
   setHealth(100); pauseScreen.classList.add('hidden'); crashScreen.classList.add('hidden');
   for (const vehicle of traffic) { vehicle.z = vehicle.startZ; vehicle.group.position.set(roadCenter(vehicle.z) + vehicle.laneOffset, 0, vehicle.z); }
-  ui.status.textContent = state.started ? 'ON THE ROAD' : 'WORLD READY';
+  for (const police of policeCars) {
+    police.z = state.positionZ + (police.role === 'front' ? -police.offset - 32 : police.offset + 32);
+    police.group.position.set(roadCenter(police.z) + police.laneOffset, 0, police.z);
+    police.group.visible = state.started && state.pursuit;
+  }
+  ui.status.textContent = state.started ? (state.pursuit ? 'PURSUIT ACTIVE' : 'ON THE ROAD') : 'WORLD READY';
   toast('CAR RESET · HEALTH 100%');
 }
 function crash(damage) {
@@ -348,6 +416,7 @@ function crash(damage) {
     state.speed = 0; state.immobilized = true; state.paused = true;
     pauseScreen.classList.add('hidden'); crashScreen.classList.remove('hidden');
     ui.status.textContent = 'VEHICLE DISABLED';
+    recordRun();
     toast('CAR HEALTH 0% · RESET REQUIRED');
   } else {
     toast(`COLLISION · CAR HEALTH ${Math.ceil(state.health)}%`);
@@ -361,6 +430,15 @@ document.querySelector('#hudPause').addEventListener('click', pauseGame);
 document.querySelector('#resumeBtn').addEventListener('click', resumeGame);
 document.querySelector('#resetBtn').addEventListener('click', () => { resetCar(); resumeGame(); });
 document.querySelector('#repairBtn').addEventListener('click', () => { resetCar(); resumeGame(); });
+for (const option of document.querySelectorAll('[data-mode]')) {
+  option.addEventListener('click', () => {
+    state.pursuit = option.dataset.mode === 'police';
+    for (const other of document.querySelectorAll('[data-mode]')) {
+      const active = other === option;
+      other.classList.toggle('selected', active); other.setAttribute('aria-pressed', String(active));
+    }
+  });
+}
 window.addEventListener('keydown', event => {
   const code = event.code;
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) event.preventDefault();
@@ -372,6 +450,7 @@ window.addEventListener('keydown', event => {
 });
 window.addEventListener('keyup', event => keys.delete(event.code));
 window.addEventListener('blur', () => keys.clear());
+window.addEventListener('pagehide', recordRun);
 document.addEventListener('visibilitychange', () => { if (document.hidden && state.started && !state.paused) pauseGame(); });
 for (const button of document.querySelectorAll('[data-control]')) {
   const control = button.dataset.control;
@@ -439,6 +518,24 @@ function updateDrive(dt) {
       crash(damage);
     }
   }
+  if (state.pursuit) {
+    state.pursuitTime += dt;
+    for (const police of policeCars) {
+      const targetZ = z + (police.role === 'front' ? -police.offset : police.offset);
+      const chaseSpeed = police.role === 'behind' ? Math.max(22, forward + 17) : 17;
+      police.z += THREE.MathUtils.clamp(targetZ - police.z, -chaseSpeed * dt, chaseSpeed * dt);
+      police.group.position.set(roadCenter(police.z) + police.laneOffset, 0, police.z);
+      police.group.rotation.y = Math.atan2(roadCenter(police.z - 5) - roadCenter(police.z + 5), 10);
+      const sirenPhase = Math.sin(clock.elapsedTime * 10 + police.pulse);
+      police.sirens[0].emissiveIntensity = sirenPhase > 0 ? 2.6 : 0.14;
+      police.sirens[1].emissiveIntensity = sirenPhase > 0 ? 0.14 : 2.6;
+      if (Math.abs(police.z - z) < 4.1 && Math.abs(police.laneOffset - state.lane) < 2.05) {
+        const damage = THREE.MathUtils.clamp(18 + Math.abs(state.speed - chaseSpeed) * 0.45, 18, 48);
+        police.z += police.role === 'front' ? -13 : 13;
+        crash(damage);
+      }
+    }
+  }
   const isReverse = state.speed < -0.6;
   const cameraMode = cameraModes[state.cameraIndex];
   if (cameraMode === 'HOOD') {
@@ -453,12 +550,14 @@ function updateDrive(dt) {
   cameraLook.lerp(lookTarget, 1 - Math.exp(-dt * 4.2));
   camera.lookAt(cameraLook);
   const speedKmh = Math.round(Math.abs(state.speed) * 3.6);
+  state.maxSpeedKmh = Math.max(state.maxSpeedKmh, speedKmh);
   ui.speed.textContent = String(speedKmh).padStart(3, '0');
   ui.distance.textContent = state.distance.toFixed(2);
+  ui.liveScore.textContent = formatScore(currentScore());
   ui.gear.textContent = isReverse ? 'R' : forward < 1 ? 'N' : String(Math.min(6, Math.ceil(forward / 10.5)));
   ui.rpm.textContent = (0.8 + Math.min(forward / 10, 6.8) + (accelerate ? 0.5 : 0)).toFixed(1);
   ui.fill.style.width = `${Math.min(speedKmh / 220, 1) * 100}%`;
-  ui.driveState.textContent = state.handbrake ? 'SLIDE' : isReverse ? 'REVERSE' : forward < 2 ? 'IDLE' : forward > 40 ? 'PUSHING' : 'CRUISE';
+  ui.driveState.textContent = state.handbrake ? 'SLIDE' : state.pursuit ? (isReverse ? 'EVADE' : forward < 2 ? 'POLICE NEARBY' : 'PURSUIT') : isReverse ? 'REVERSE' : forward < 2 ? 'IDLE' : forward > 40 ? 'PUSHING' : 'CRUISE';
 }
 
 function animate() {

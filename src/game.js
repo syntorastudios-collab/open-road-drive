@@ -54,7 +54,24 @@ const mats = {
   rock: new THREE.MeshStandardMaterial({ color: '#817f6e', roughness: 1 }),
 };
 
-const roadCenter = z => 20 * Math.sin(z * 0.00062) + 9 * Math.sin(z * 0.00175 + 0.65) + 4 * Math.sin(z * 0.0031);
+const routeRandom = seeded(Date.now() ^ Math.floor(Math.random() * 0xffffffff));
+const routePoints = [{ z: 620, x: 0 }];
+let routeX = 0, routeHeading = 0;
+for (let i = 1; i < 106; i++) {
+  if (i % 3 === 1) routeHeading = (routeRandom() - 0.5) * 0.62;
+  routeX += Math.tan(routeHeading) * 320;
+  if (routeX > 112) { routeX = 112; routeHeading = -Math.abs(routeHeading) * 0.72; }
+  if (routeX < -112) { routeX = -112; routeHeading = Math.abs(routeHeading) * 0.72; }
+  routePoints.push({ z: 620 - i * 320, x: routeX });
+}
+function roadCenter(z) {
+  const u = THREE.MathUtils.clamp((620 - z) / 320, 0, routePoints.length - 1.000001);
+  const i = Math.floor(u), t = u - i;
+  const p0 = routePoints[Math.max(0, i - 1)].x, p1 = routePoints[i].x;
+  const p2 = routePoints[Math.min(routePoints.length - 1, i + 1)].x;
+  const p3 = routePoints[Math.min(routePoints.length - 1, i + 2)].x;
+  return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t);
+}
 const terrainHeight = (x, z) => {
   const waves = Math.sin(x * 0.006 + z * 0.0011) * 8 + Math.cos(z * 0.0017 - x * 0.004) * 7 + Math.sin(x * 0.014 + z * 0.003) * 2.2;
   const distanceFromRoad = Math.abs(x - roadCenter(z));
@@ -148,6 +165,55 @@ function makeRoad() {
   return { edgePositions };
 }
 const road = makeRoad();
+
+const roadExits = [];
+for (let i = 0; i < 11; i++) {
+  const startZ = -850 - i * 2500 - routeRandom() * 620;
+  const length = 520 + routeRandom() * 420;
+  const exit = { id: i + 1, startZ, endZ: startZ - length, length, side: routeRandom() > 0.5 ? 1 : -1, spread: 38 + routeRandom() * 19 };
+  exit.center = z => {
+    const t = THREE.MathUtils.clamp((exit.startZ - z) / exit.length, 0, 1);
+    return roadCenter(z) + exit.side * exit.spread * Math.sin(Math.PI * t);
+  };
+  const positions = [], edgePositions = [], edgeIndices = [], roadIndices = [];
+  const steps = Math.ceil(length / 8), halfWidth = 4.7;
+  for (let j = 0; j <= steps; j++) {
+    const t = j / steps, z = exit.startZ - exit.length * t, x = exit.center(z);
+    const dx = exit.center(z - 1) - exit.center(z + 1);
+    const normal = new THREE.Vector2(1, dx / 2).normalize();
+    for (const side of [-1, 1]) {
+      const px = x + normal.x * side * halfWidth;
+      const pz = z + normal.y * side * halfWidth;
+      positions.push(px, -0.158, pz);
+      edgePositions.push(px + normal.x * side * 0.14, -0.145, pz + normal.y * side * 0.14);
+    }
+    if (j < steps) {
+      const a = j * 2;
+      roadIndices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      edgeIndices.push(a, a + 2, a + 1, a + 3);
+    }
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3)); geo.setIndex(roadIndices); geo.computeVertexNormals();
+  const branch = new THREE.Mesh(geo, mats.asphalt); branch.receiveShadow = true; scene.add(branch);
+  const edgeGeo = new THREE.BufferGeometry(); edgeGeo.setAttribute('position', new THREE.Float32BufferAttribute(edgePositions, 3)); edgeGeo.setIndex(edgeIndices);
+  scene.add(new THREE.LineSegments(edgeGeo, new THREE.LineBasicMaterial({ color: '#dfdac8', transparent: true, opacity: 0.62 })));
+  const boardCanvas = document.createElement('canvas'); boardCanvas.width = 384; boardCanvas.height = 128;
+  const context = boardCanvas.getContext('2d');
+  context.fillStyle = '#24473b'; context.fillRect(0, 0, 384, 128);
+  context.strokeStyle = '#dbe4c4'; context.lineWidth = 5; context.strokeRect(5, 5, 374, 118);
+  context.fillStyle = '#f1efd9'; context.font = 'bold 42px monospace'; context.fillText(`EXIT ${String(exit.id).padStart(2, '0')}`, 22, 58);
+  context.font = 'bold 48px monospace'; context.fillStyle = '#d7f56a'; context.fillText(exit.side > 0 ? '→' : '←', 267, 103);
+  const signTexture = new THREE.CanvasTexture(boardCanvas); signTexture.colorSpace = THREE.SRGBColorSpace;
+  const signMaterial = new THREE.MeshBasicMaterial({ map: signTexture, side: THREE.DoubleSide });
+  const sign = new THREE.Group();
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 3.15, 6), mats.trunk);
+  post.position.y = 1.55; sign.add(post);
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(3.35, 1.12), signMaterial);
+  board.position.set(0, 3.08, 0); sign.add(board);
+  sign.position.set(roadCenter(startZ + 84) + exit.side * 9, terrainHeight(roadCenter(startZ + 84) + exit.side * 9, startZ + 84), startZ + 84);
+  scene.add(sign);
+  roadExits.push(exit);
+}
 
 for (let i = 0; i < 16; i++) {
   const z = -450 - i * 1050;
@@ -323,7 +389,7 @@ for (let i = 0; i < 26; i++) {
 }
 scene.add(clouds);
 
-const state = { started: false, paused: false, immobilized: false, pursuit: false, speed: 0, distance: 0, positionZ: 0, lane: 0, steer: 0, heading: 0, cameraIndex: 0, handbrake: false, health: 100, collisionCooldown: 0, hitFlash: 0, maxSpeedKmh: 0, pursuitTime: 0, runRecorded: false };
+const state = { started: false, paused: false, immobilized: false, pursuit: false, activeBranch: null, speed: 0, distance: 0, positionZ: 0, lane: 0, steer: 0, heading: 0, cameraIndex: 0, handbrake: false, health: 100, collisionCooldown: 0, hitFlash: 0, maxSpeedKmh: 0, pursuitTime: 0, runRecorded: false };
 const cameraModes = ['CHASE', 'HOOD'];
 const keys = new Set();
 const touch = { left: false, right: false, accelerate: false, brake: false, handbrake: false };
@@ -331,6 +397,7 @@ let toastTimer = 0;
 function toast(message) { ui.toast.textContent = message; ui.toast.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => ui.toast.classList.remove('show'), 1500); }
 function isDown(...codes) { return codes.some(code => keys.has(code)); }
 function isMobile() { return matchMedia('(pointer: coarse)').matches || window.innerWidth < 700; }
+function driveRoadCenter(z) { return state.activeBranch ? state.activeBranch.center(z) : roadCenter(z); }
 
 const scoreStorageKey = 'rynx-local-scoreboard-v1';
 function readScores() {
@@ -393,7 +460,7 @@ function setHealth(value) {
 }
 function resetCar() {
   recordRun();
-  state.speed = 0; state.distance = 0; state.positionZ = 0; state.lane = 0; state.steer = 0; state.heading = 0;
+  state.speed = 0; state.distance = 0; state.positionZ = 0; state.lane = 0; state.steer = 0; state.heading = 0; state.activeBranch = null;
   state.immobilized = false; state.paused = false; state.collisionCooldown = 0; state.hitFlash = 0;
   state.maxSpeedKmh = 0; state.pursuitTime = 0; state.runRecorded = false;
   setHealth(100); pauseScreen.classList.add('hidden'); crashScreen.classList.add('hidden');
@@ -490,8 +557,25 @@ function updateDrive(dt) {
   state.positionZ = THREE.MathUtils.clamp(state.positionZ - state.speed * dt, -28900, 430);
   state.distance += Math.abs(state.speed) * dt / 1000;
   const z = state.positionZ;
-  const center = roadCenter(z);
-  const tangent = Math.atan2(roadCenter(z - 6) - roadCenter(z + 6), 12);
+  if (!state.activeBranch) {
+    for (const exit of roadExits) {
+      const t = (exit.startZ - z) / exit.length;
+      if (t < 0.02 || t > 0.26 || state.lane * exit.side < 4) continue;
+      const branchOffset = exit.center(z) - roadCenter(z);
+      if (Math.abs(state.lane - branchOffset) <= 9) {
+        state.activeBranch = exit;
+        state.lane -= branchOffset;
+        toast(`EXIT ${String(exit.id).padStart(2, '0')} · SCENIC ROUTE`);
+        break;
+      }
+    }
+  } else if (z <= state.activeBranch.endZ) {
+    const completedExit = state.activeBranch.id;
+    state.activeBranch = null;
+    toast(`EXIT ${String(completedExit).padStart(2, '0')} · BACK ON ROUTE`);
+  }
+  const center = driveRoadCenter(z);
+  const tangent = Math.atan2(driveRoadCenter(z - 6) - driveRoadCenter(z + 6), 12);
   car.position.set(center + state.lane, 0.025 + Math.sin(clock.elapsedTime * 11) * Math.min(forward / 600, 0.025), z);
   car.rotation.y = tangent + state.heading;
   shell.rotation.z = smooth(shell.rotation.z, -state.steer * 0.035 * steerScale, dt * 3);
@@ -510,7 +594,7 @@ function updateDrive(dt) {
     vehicle.group.position.set(roadCenter(vehicle.z) + vehicle.laneOffset, 0, vehicle.z);
     vehicle.group.rotation.y = Math.atan2(roadCenter(vehicle.z - 5) - roadCenter(vehicle.z + 5), 10);
     const gapZ = Math.abs(vehicle.z - z);
-    const gapX = Math.abs(vehicle.laneOffset - state.lane);
+    const gapX = Math.abs(vehicle.group.position.x - car.position.x);
     if (gapZ < 4.15 && gapX < 2.05) {
       const relativeSpeed = Math.abs(state.speed - vehicle.speed);
       const damage = THREE.MathUtils.clamp(11 + relativeSpeed * 0.62, 12, 44);
@@ -529,7 +613,7 @@ function updateDrive(dt) {
       const sirenPhase = Math.sin(clock.elapsedTime * 10 + police.pulse);
       police.sirens[0].emissiveIntensity = sirenPhase > 0 ? 2.6 : 0.14;
       police.sirens[1].emissiveIntensity = sirenPhase > 0 ? 0.14 : 2.6;
-      if (Math.abs(police.z - z) < 4.1 && Math.abs(police.laneOffset - state.lane) < 2.05) {
+      if (Math.abs(police.z - z) < 4.1 && Math.abs(police.group.position.x - car.position.x) < 2.05) {
         const damage = THREE.MathUtils.clamp(18 + Math.abs(state.speed - chaseSpeed) * 0.45, 18, 48);
         police.z += police.role === 'front' ? -13 : 13;
         crash(damage);

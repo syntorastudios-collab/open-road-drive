@@ -72,9 +72,17 @@ function roadCenter(z) {
   const p3 = routePoints[Math.min(routePoints.length - 1, i + 2)].x;
   return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t);
 }
+const roadExits = Array.from({ length: 11 }, (_, i) => {
+  const startZ = -850 - i * 2500 - routeRandom() * 620;
+  const length = 520 + routeRandom() * 420;
+  const exit = { id: i + 1, startZ, endZ: startZ - length, length, side: routeRandom() > 0.5 ? 1 : -1, spread: 38 + routeRandom() * 19 };
+  exit.center = z => roadCenter(z) + exit.side * exit.spread * Math.sin(Math.PI * THREE.MathUtils.clamp((exit.startZ - z) / exit.length, 0, 1));
+  return exit;
+});
 const terrainHeight = (x, z) => {
   const waves = Math.sin(x * 0.006 + z * 0.0011) * 8 + Math.cos(z * 0.0017 - x * 0.004) * 7 + Math.sin(x * 0.014 + z * 0.003) * 2.2;
-  const distanceFromRoad = Math.abs(x - roadCenter(z));
+  let distanceFromRoad = Math.abs(x - roadCenter(z));
+  for (const exit of roadExits) if (z <= exit.startZ && z >= exit.endZ) distanceFromRoad = Math.min(distanceFromRoad, Math.abs(x - exit.center(z)));
   const fade = THREE.MathUtils.smoothstep(distanceFromRoad, 10, 54);
   return waves * fade;
 };
@@ -115,7 +123,7 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(1850, 32, 18), new THREE.Sha
 scene.add(sky);
 
 function makeRoad() {
-  const positions = [], indices = [], edgePositions = [], dashPositions = [];
+  const positions = [], indices = [], edgePositions = [], dividerA = [], dividerB = [];
   const samples = 700, halfWidth = 6.3;
   for (let i = 0; i <= samples; i++) {
     const z = 450 - i * 42;
@@ -128,15 +136,11 @@ function makeRoad() {
       positions.push(px, -0.17, pz);
       edgePositions.push(px + n.x * side * 0.19, -0.155, pz + n.y * side * 0.19);
     }
+    dividerA.push(x - n.x * 0.19, -0.142, z - n.y * 0.19);
+    dividerB.push(x + n.x * 0.19, -0.142, z + n.y * 0.19);
     if (i < samples) {
       const a = i * 2;
       indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-      const dash = ((i * 42) % 58) < 27;
-      if (dash) {
-        const z2 = z - 20;
-        const x2 = roadCenter(z2);
-        dashPositions.push(x - 0.075, -0.145, z, x + 0.075, -0.145, z, x2 + 0.075, -0.145, z2, x2 - 0.075, -0.145, z2);
-      }
     }
   }
   const geo = new THREE.BufferGeometry();
@@ -151,32 +155,19 @@ function makeRoad() {
   edgeGeo.setIndex(edgeIndices);
   const edgeLines = new THREE.LineSegments(edgeGeo, new THREE.LineBasicMaterial({ color: '#d3cfba', transparent: true, opacity: 0.68 }));
   scene.add(edgeLines);
-  const lineGeo = new THREE.BufferGeometry();
-  lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(dashPositions, 3));
-  const centerMarks = new THREE.Mesh(lineGeo, mats.line);
-  const dashIndices = [];
-  for (let i = 0; i < dashPositions.length / 12; i++) {
-    const base = i * 4;
-    dashIndices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  const dividerMaterial = new THREE.LineBasicMaterial({ color: '#e6c65c', linewidth: 2 });
+  for (const stripe of [dividerA, dividerB]) {
+    const lineGeo = new THREE.BufferGeometry();
+    lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(stripe, 3));
+    scene.add(new THREE.Line(lineGeo, dividerMaterial));
   }
-  centerMarks.geometry.setIndex(dashIndices);
-  centerMarks.material = new THREE.MeshStandardMaterial({ color: '#d5d0bb', roughness: 0.8, side: THREE.DoubleSide });
-  scene.add(centerMarks);
   return { edgePositions };
 }
 const road = makeRoad();
 
-const roadExits = [];
-for (let i = 0; i < 11; i++) {
-  const startZ = -850 - i * 2500 - routeRandom() * 620;
-  const length = 520 + routeRandom() * 420;
-  const exit = { id: i + 1, startZ, endZ: startZ - length, length, side: routeRandom() > 0.5 ? 1 : -1, spread: 38 + routeRandom() * 19 };
-  exit.center = z => {
-    const t = THREE.MathUtils.clamp((exit.startZ - z) / exit.length, 0, 1);
-    return roadCenter(z) + exit.side * exit.spread * Math.sin(Math.PI * t);
-  };
-  const positions = [], edgePositions = [], edgeIndices = [], roadIndices = [];
-  const steps = Math.ceil(length / 8), halfWidth = 4.7;
+for (const exit of roadExits) {
+  const positions = [], edgePositions = [], edgeIndices = [], roadIndices = [], dividerA = [], dividerB = [];
+  const steps = Math.ceil(exit.length / 8), halfWidth = 4.7;
   for (let j = 0; j <= steps; j++) {
     const t = j / steps, z = exit.startZ - exit.length * t, x = exit.center(z);
     const dx = exit.center(z - 1) - exit.center(z + 1);
@@ -187,6 +178,8 @@ for (let i = 0; i < 11; i++) {
       positions.push(px, -0.158, pz);
       edgePositions.push(px + normal.x * side * 0.14, -0.145, pz + normal.y * side * 0.14);
     }
+    dividerA.push(x - normal.x * 0.16, -0.136, z - normal.y * 0.16);
+    dividerB.push(x + normal.x * 0.16, -0.136, z + normal.y * 0.16);
     if (j < steps) {
       const a = j * 2;
       roadIndices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
@@ -197,6 +190,10 @@ for (let i = 0; i < 11; i++) {
   const branch = new THREE.Mesh(geo, mats.asphalt); branch.receiveShadow = true; scene.add(branch);
   const edgeGeo = new THREE.BufferGeometry(); edgeGeo.setAttribute('position', new THREE.Float32BufferAttribute(edgePositions, 3)); edgeGeo.setIndex(edgeIndices);
   scene.add(new THREE.LineSegments(edgeGeo, new THREE.LineBasicMaterial({ color: '#dfdac8', transparent: true, opacity: 0.62 })));
+  for (const stripe of [dividerA, dividerB]) {
+    const lineGeo = new THREE.BufferGeometry(); lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(stripe, 3));
+    scene.add(new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: '#e6c65c' })));
+  }
   const boardCanvas = document.createElement('canvas'); boardCanvas.width = 384; boardCanvas.height = 128;
   const context = boardCanvas.getContext('2d');
   context.fillStyle = '#24473b'; context.fillRect(0, 0, 384, 128);
@@ -331,9 +328,11 @@ function makeTrafficCar(color) {
 const trafficColors = ['#d7d0bf', '#354c4d', '#d29b56', '#717f6a', '#6d3330', '#c5c9c1'];
 const traffic = Array.from({ length: 14 }, (_, i) => {
   const group = makeTrafficCar(trafficColors[i % trafficColors.length]);
-  const startZ = -125 - i * 112;
-  const laneOffset = [0, 2.9, -2.9, 0, 1.7, -1.7, 0][i % 7];
-  const item = { group, startZ, z: startZ, laneOffset, speed: 11 + random() * 10 };
+  const direction = i % 2 === 0 ? -1 : 1;
+  const ordinal = Math.floor(i / 2);
+  const startZ = direction < 0 ? -145 - ordinal * 230 : -410 - ordinal * 270;
+  const laneOffset = direction < 0 ? 2.25 + (ordinal % 3 - 1) * 0.18 : -2.25 + (ordinal % 3 - 1) * 0.18;
+  const item = { group, startZ, z: startZ, laneOffset, speed: 11 + random() * 10, direction };
   group.position.set(roadCenter(startZ) + laneOffset, 0, startZ);
   scene.add(group);
   return item;
@@ -389,7 +388,8 @@ for (let i = 0; i < 26; i++) {
 }
 scene.add(clouds);
 
-const state = { started: false, paused: false, immobilized: false, pursuit: false, activeBranch: null, speed: 0, distance: 0, positionZ: 0, lane: 0, steer: 0, heading: 0, cameraIndex: 0, handbrake: false, health: 100, collisionCooldown: 0, hitFlash: 0, maxSpeedKmh: 0, pursuitTime: 0, runRecorded: false };
+const laneHome = 2.25;
+const state = { started: false, paused: false, immobilized: false, pursuit: false, activeBranch: null, speed: 0, distance: 0, positionZ: 0, lane: laneHome, steer: 0, heading: 0, cameraIndex: 0, handbrake: false, health: 100, collisionCooldown: 0, hitFlash: 0, maxSpeedKmh: 0, pursuitTime: 0, runRecorded: false };
 const cameraModes = ['CHASE', 'HOOD'];
 const keys = new Set();
 const touch = { left: false, right: false, accelerate: false, brake: false, handbrake: false };
@@ -460,7 +460,7 @@ function setHealth(value) {
 }
 function resetCar() {
   recordRun();
-  state.speed = 0; state.distance = 0; state.positionZ = 0; state.lane = 0; state.steer = 0; state.heading = 0; state.activeBranch = null;
+  state.speed = 0; state.distance = 0; state.positionZ = 0; state.lane = laneHome; state.steer = 0; state.heading = 0; state.activeBranch = null;
   state.immobilized = false; state.paused = false; state.collisionCooldown = 0; state.hitFlash = 0;
   state.maxSpeedKmh = 0; state.pursuitTime = 0; state.runRecorded = false;
   setHealth(100); pauseScreen.classList.add('hidden'); crashScreen.classList.add('hidden');
@@ -551,7 +551,7 @@ function updateDrive(dt) {
   state.steer = smooth(state.steer, steerInput, Math.min(1, dt * 6));
   state.heading = smooth(state.heading, -state.steer * 0.16 * steerScale, Math.min(1, dt * 2.4));
   state.lane += state.steer * steerScale * Math.max(Math.abs(state.speed), 2) * dt * 0.58;
-  state.lane *= Math.pow(state.handbrake ? 0.997 : 0.988, dt * 60);
+  state.lane = laneHome + (state.lane - laneHome) * Math.pow(state.handbrake ? 0.997 : 0.988, dt * 60);
   state.lane = THREE.MathUtils.clamp(state.lane, -26, 26);
   const forward = Math.max(0, state.speed);
   state.positionZ = THREE.MathUtils.clamp(state.positionZ - state.speed * dt, -28900, 430);
@@ -585,18 +585,18 @@ function updateDrive(dt) {
     wheel.pivot.rotation.y = wheel.front ? state.steer * steerScale * 0.28 : 0;
   }
   for (const vehicle of traffic) {
-    vehicle.z -= vehicle.speed * dt;
+    vehicle.z += vehicle.direction * vehicle.speed * dt;
     if (vehicle.z > z + 40) {
       vehicle.z = z - 720 - random() * 780;
-      vehicle.laneOffset = [-2.9, -1.8, 0, 1.8, 2.9][Math.floor(random() * 5)];
+      vehicle.laneOffset = vehicle.direction < 0 ? 2.25 + (random() - 0.5) * 0.45 : -2.25 + (random() - 0.5) * 0.45;
       vehicle.speed = 10 + random() * 12;
     }
     vehicle.group.position.set(roadCenter(vehicle.z) + vehicle.laneOffset, 0, vehicle.z);
-    vehicle.group.rotation.y = Math.atan2(roadCenter(vehicle.z - 5) - roadCenter(vehicle.z + 5), 10);
+    vehicle.group.rotation.y = Math.atan2(roadCenter(vehicle.z - 5) - roadCenter(vehicle.z + 5), 10) + (vehicle.direction > 0 ? Math.PI : 0);
     const gapZ = Math.abs(vehicle.z - z);
     const gapX = Math.abs(vehicle.group.position.x - car.position.x);
     if (gapZ < 4.15 && gapX < 2.05) {
-      const relativeSpeed = Math.abs(state.speed - vehicle.speed);
+      const relativeSpeed = Math.abs(state.speed + vehicle.direction * vehicle.speed);
       const damage = THREE.MathUtils.clamp(11 + relativeSpeed * 0.62, 12, 44);
       vehicle.z -= state.speed >= vehicle.speed ? 13 : -13;
       crash(damage);

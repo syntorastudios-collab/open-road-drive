@@ -207,9 +207,8 @@ for (const exit of roadExits) {
   post.position.y = 1.55; sign.add(post);
   const board = new THREE.Mesh(new THREE.PlaneGeometry(3.35, 1.12), signMaterial);
   board.position.set(0, 3.08, 0); sign.add(board);
-  sign.position.set(roadCenter(startZ + 84) + exit.side * 9, terrainHeight(roadCenter(startZ + 84) + exit.side * 9, startZ + 84), startZ + 84);
+  sign.position.set(roadCenter(exit.startZ + 84) + exit.side * 9, terrainHeight(roadCenter(exit.startZ + 84) + exit.side * 9, exit.startZ + 84), exit.startZ + 84);
   scene.add(sign);
-  roadExits.push(exit);
 }
 
 for (let i = 0; i < 16; i++) {

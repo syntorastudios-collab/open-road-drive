@@ -354,10 +354,10 @@ function makePoliceCar() {
   return { group, sirens: [redSiren.material, blueSiren.material] };
 }
 const policeCars = [
-  { ...makePoliceCar(), role: 'front', offset: 82, laneOffset: 1.65, z: -114, pulse: 0.1 },
-  { ...makePoliceCar(), role: 'front', offset: 178, laneOffset: -3.2, z: -232, pulse: 1.5 },
-  { ...makePoliceCar(), role: 'behind', offset: 64, laneOffset: -1.65, z: 116, pulse: 2.8 },
-  { ...makePoliceCar(), role: 'behind', offset: 148, laneOffset: 3.2, z: 211, pulse: 4.2 },
+  { ...makePoliceCar(), role: 'front', offset: 82, laneOffset: 1.65, pincer: 0, z: -114, pulse: 0.1 },
+  { ...makePoliceCar(), role: 'front', offset: 178, laneOffset: -3.2, pincer: -2.7, z: -232, pulse: 1.5 },
+  { ...makePoliceCar(), role: 'behind', offset: 64, laneOffset: -1.65, pincer: 1.2, z: 116, pulse: 2.8 },
+  { ...makePoliceCar(), role: 'behind', offset: 148, laneOffset: 3.2, pincer: -3.1, z: 211, pulse: 4.2 },
 ];
 for (const police of policeCars) { police.group.visible = false; scene.add(police.group); }
 
@@ -436,6 +436,7 @@ function startDrive() {
   state.started = true; state.paused = false;
   state.runRecorded = false; state.maxSpeedKmh = 0; state.pursuitTime = 0;
   ui.modeText.textContent = state.pursuit ? 'POLICE PURSUIT' : 'FREE DRIVE';
+  ui.modeText.classList.toggle('pursuit-active', state.pursuit);
   for (const police of policeCars) police.group.visible = state.pursuit;
   document.querySelector('#loadingScreen').classList.remove('hidden');
   setTimeout(() => {
@@ -443,7 +444,7 @@ function startDrive() {
     startScreen.classList.add('hidden'); hud.classList.remove('hidden');
     mobileControls.classList.toggle('hidden', !isMobile());
     ui.status.textContent = state.pursuit ? 'PURSUIT ACTIVE' : 'ON THE ROAD';
-    toast(state.pursuit ? 'POLICE PURSUIT · WATCH YOUR MIRRORS' : 'GOOD MORNING. TAKE IT EASY.');
+    toast(state.pursuit ? 'POLICE ARE FASTER · DODGE THE INTERCEPT' : 'GOOD MORNING. TAKE IT EASY.');
     canvas.focus?.();
   }, 700);
 }
@@ -605,16 +606,25 @@ function updateDrive(dt) {
   if (state.pursuit) {
     state.pursuitTime += dt;
     for (const police of policeCars) {
-      const targetZ = z + (police.role === 'front' ? -police.offset : police.offset);
-      const chaseSpeed = police.role === 'behind' ? Math.max(22, forward + 17) : 17;
-      police.z += THREE.MathUtils.clamp(targetZ - police.z, -chaseSpeed * dt, chaseSpeed * dt);
-      police.group.position.set(roadCenter(police.z) + police.laneOffset, 0, police.z);
-      police.group.rotation.y = Math.atan2(roadCenter(police.z - 5) - roadCenter(police.z + 5), 10);
+      const playerSpeed = Math.abs(state.speed);
+      const chaseSpeed = Math.min(88, Math.max(38, playerSpeed + 30));
+      const directionZ = police.role === 'front' ? 1 : -1;
+      police.z += directionZ * chaseSpeed * dt;
+      const targetX = car.position.x + police.pincer;
+      const oldX = police.group.position.x;
+      const lateralSpeed = Math.min(18, 10 + playerSpeed * 0.12);
+      const nextX = oldX + THREE.MathUtils.clamp(targetX - oldX, -lateralSpeed * dt, lateralSpeed * dt);
+      const lateralVelocity = (nextX - oldX) / Math.max(dt, 0.001);
+      if (police.role === 'front' && police.z > z + 90) police.z = z - 560 - police.offset;
+      if (police.role === 'behind' && police.z < z - 90) police.z = z + 560 + police.offset;
+      police.group.position.set(nextX, 0, police.z);
+      const roadHeading = Math.atan2(roadCenter(police.z - 5) - roadCenter(police.z + 5), 10);
+      police.group.rotation.y = roadHeading + Math.atan2(-lateralVelocity, -directionZ);
       const sirenPhase = Math.sin(clock.elapsedTime * 10 + police.pulse);
       police.sirens[0].emissiveIntensity = sirenPhase > 0 ? 2.6 : 0.14;
       police.sirens[1].emissiveIntensity = sirenPhase > 0 ? 0.14 : 2.6;
       if (Math.abs(police.z - z) < 4.1 && Math.abs(police.group.position.x - car.position.x) < 2.05) {
-        const damage = THREE.MathUtils.clamp(18 + Math.abs(state.speed - chaseSpeed) * 0.45, 18, 48);
+        const damage = THREE.MathUtils.clamp(20 + Math.abs(state.speed + directionZ * chaseSpeed) * 0.32, 20, 52);
         police.z += police.role === 'front' ? -13 : 13;
         crash(damage);
       }

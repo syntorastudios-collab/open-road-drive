@@ -32,12 +32,15 @@
       </section>
       <section class="hud hidden" id="hud" aria-live="polite">
         <div class="hud-top-left"><span class="hud-label">DISTANCE</span><strong><span id="distance">0.00</span><small> KM</small></strong></div>
-        <div class="hud-top-right"><span class="hud-label">DRIVE MODE</span><strong id="driveState">CRUISE</strong></div>
+        <div class="hud-top-right"><span class="hud-label">DRIVE MODE</span><strong id="driveState">CRUISE</strong><div class="health-readout"><span class="hud-label">CAR HEALTH</span><strong id="healthText">100%</strong><div class="health-meter"><i id="healthFill"></i></div></div></div>
         <div class="speed-block"><div class="speed-line"><span id="speed">000</span><small>KM/H</small></div><div class="speed-meter"><i id="speedFill"></i></div><div class="gear-line"><span>GEAR</span><b id="gear">N</b><span class="rpm-label">RPM</span><b id="rpm">0.0</b></div></div>
         <div class="hud-bottom"><div class="camera-readout"><span class="hud-label">CAMERA</span><strong id="cameraMode">CHASE</strong><span class="key-hint">C TO CHANGE</span></div><div class="hud-tip" id="hudTip">WASD <span>/</span> DRIVE&nbsp;&nbsp; SPACE <span>/</span> HANDBRAKE&nbsp;&nbsp; R <span>/</span> RESET</div><button id="hudPause" class="icon-button small" aria-label="Pause game">Ⅱ</button></div>
       </section>
       <section id="pauseScreen" class="overlay hidden">
         <div class="pause-card"><div class="eyebrow"><span>RYNX / SESSION</span></div><h2>TAKE A<br /><em>BREATHER.</em></h2><p>Your road will be here.</p><button id="resumeBtn" class="primary-button"><span>RESUME DRIVE</span><b>↗</b></button><button id="resetBtn" class="text-button">RESTART RUN <span>↻</span></button></div>
+      </section>
+      <section id="crashScreen" class="overlay hidden">
+        <div class="pause-card crash-card"><div class="eyebrow"><span>RYNX / VEHICLE STATUS</span></div><h2>RUN<br /><em>ENDED.</em></h2><p>Your car is out of health and can’t move. Reset to get back on the road.</p><button id="repairBtn" class="primary-button"><span>RESET CAR · 100%</span><b>↻</b></button></div>
       </section>
       <section id="loadingScreen" class="loading hidden"><div class="loader-mark">RYN<span>X</span></div><div class="loader-track"><i></i></div><span>PREPARING THE ROAD</span></section>
       <div class="mobile-controls hidden" id="mobileControls" aria-label="Touch driving controls">
@@ -45,6 +48,7 @@
         <div class="drive-pads"><button data-control="brake" class="brake" aria-label="Brake and reverse">BRAKE</button><button data-control="handbrake" class="handbrake" aria-label="Handbrake">HB</button><button data-control="accelerate" class="accelerate" aria-label="Accelerate">GO <span>↑</span></button></div>
       </div>
       <div class="toast" id="toast" role="status"></div>
+      <div class="impact-flash" id="impactFlash" aria-hidden="true"></div>
       <footer class="corner-note"><span>RYNX</span><span>TAKE THE SCENIC ROUTE</span></footer>
     </main>
     <script type="module" src="/src/game.js"></script>

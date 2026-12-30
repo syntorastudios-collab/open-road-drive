@@ -17,7 +17,7 @@
       <div class="vignette" aria-hidden="true"></div>
       <header class="topbar">
         <a class="wordmark" href="#" aria-label="RYNX home">RYN<span>X</span><i></i></a>
-        <div class="top-meta"><span class="live-dot"></span><span id="statusText">WORLD READY</span><span class="meta-divider"></span><span>FREE DRIVE</span></div>
+        <div class="top-meta"><span class="live-dot"></span><span id="statusText">WORLD READY</span><span class="meta-divider"></span><span id="modeText">FREE DRIVE</span></div>
         <button id="pauseBtn" class="icon-button" aria-label="Pause game" title="Pause (Esc)"><span class="pause-icon">Ⅱ</span></button>
       </header>
       <section class="hero" id="startScreen">
@@ -25,13 +25,15 @@
           <div class="eyebrow"><span>01</span><span class="eyebrow-line"></span><span>OPEN ROAD SERIES</span></div>
           <h1>FIND YOUR<br /><em>OWN LINE.</em></h1>
           <p>Leave the noise behind. The road is yours.</p>
+          <div class="mode-picker" role="group" aria-label="Choose a driving mode"><button class="mode-option selected" data-mode="free" aria-pressed="true"><span>01</span> FREE DRIVE</button><button class="mode-option" data-mode="police" aria-pressed="false"><span>02</span> POLICE PURSUIT</button></div>
           <button id="playBtn" class="primary-button"><span>START DRIVE</span><b>↗</b></button>
           <div class="hero-foot"><span>NO DESTINATION<br />REQUIRED</span><span class="foot-rule"></span><span>BUILT FOR<br />THE LONG WAY</span></div>
         </div>
+        <aside class="leaderboard" aria-label="Local RYNX scoreboard"><div class="board-head"><span>YOUR SCOREBOARD</span><small>LOCAL</small></div><ol id="leaderboardList"><li class="empty-score">No runs yet. Set the first record.</li></ol><div class="board-best">PERSONAL BEST <strong id="personalBest">000000</strong></div></aside>
         <div class="hero-side"><span>COUNTRYSIDE / 01</span><span>EST. 06:42 AM</span></div>
       </section>
       <section class="hud hidden" id="hud" aria-live="polite">
-        <div class="hud-top-left"><span class="hud-label">DISTANCE</span><strong><span id="distance">0.00</span><small> KM</small></strong></div>
+        <div class="hud-top-left"><span class="hud-label">DISTANCE</span><strong><span id="distance">0.00</span><small> KM</small></strong><div class="live-score"><span class="hud-label">RUN SCORE</span><strong id="liveScore">000000</strong></div></div>
         <div class="hud-top-right"><span class="hud-label">DRIVE MODE</span><strong id="driveState">CRUISE</strong><div class="health-readout"><span class="hud-label">CAR HEALTH</span><strong id="healthText">100%</strong><div class="health-meter"><i id="healthFill"></i></div></div></div>
         <div class="speed-block"><div class="speed-line"><span id="speed">000</span><small>KM/H</small></div><div class="speed-meter"><i id="speedFill"></i></div><div class="gear-line"><span>GEAR</span><b id="gear">N</b><span class="rpm-label">RPM</span><b id="rpm">0.0</b></div></div>
         <div class="hud-bottom"><div class="camera-readout"><span class="hud-label">CAMERA</span><strong id="cameraMode">CHASE</strong><span class="key-hint">C TO CHANGE</span></div><div class="hud-tip" id="hudTip">WASD <span>/</span> DRIVE&nbsp;&nbsp; SPACE <span>/</span> HANDBRAKE&nbsp;&nbsp; R <span>/</span> RESET</div><button id="hudPause" class="icon-button small" aria-label="Pause game">Ⅱ</button></div>

@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/style.css?v=20261230-2way-pursuit" />
   </head>
   <body>
     <main id="game" aria-label="RYNX driving game">
@@ -24,7 +24,7 @@
         <div class="hero-copy">
           <div class="eyebrow"><span>01</span><span class="eyebrow-line"></span><span>OPEN ROAD SERIES</span></div>
           <h1>FIND YOUR<br /><em>OWN LINE.</em></h1>
-          <p>Leave the noise behind. The road is yours.</p>
+          <p>Two-way country roads. Keep right and take the long way.</p>
           <div class="mode-picker" role="group" aria-label="Choose a driving mode"><button class="mode-option selected" data-mode="free" aria-pressed="true"><span>01</span> FREE DRIVE</button><button class="mode-option" data-mode="police" aria-pressed="false"><span>02</span> POLICE PURSUIT</button></div>
           <button id="playBtn" class="primary-button"><span>START DRIVE</span><b>↗</b></button>
           <div class="hero-foot"><span>NO DESTINATION<br />REQUIRED</span><span class="foot-rule"></span><span>BUILT FOR<br />THE LONG WAY</span></div>
@@ -36,7 +36,7 @@
         <div class="hud-top-left"><span class="hud-label">DISTANCE</span><strong><span id="distance">0.00</span><small> KM</small></strong><div class="live-score"><span class="hud-label">RUN SCORE</span><strong id="liveScore">000000</strong></div></div>
         <div class="hud-top-right"><span class="hud-label">DRIVE MODE</span><strong id="driveState">CRUISE</strong><div class="health-readout"><span class="hud-label">CAR HEALTH</span><strong id="healthText">100%</strong><div class="health-meter"><i id="healthFill"></i></div></div></div>
         <div class="speed-block"><div class="speed-line"><span id="speed">000</span><small>KM/H</small></div><div class="speed-meter"><i id="speedFill"></i></div><div class="gear-line"><span>GEAR</span><b id="gear">N</b><span class="rpm-label">RPM</span><b id="rpm">0.0</b></div></div>
-        <div class="hud-bottom"><div class="camera-readout"><span class="hud-label">CAMERA</span><strong id="cameraMode">CHASE</strong><span class="key-hint">C TO CHANGE</span></div><div class="hud-tip" id="hudTip">WASD <span>/</span> DRIVE&nbsp;&nbsp; SPACE <span>/</span> HANDBRAKE&nbsp;&nbsp; R <span>/</span> RESET</div><button id="hudPause" class="icon-button small" aria-label="Pause game">Ⅱ</button></div>
+        <div class="hud-bottom"><div class="camera-readout"><span class="hud-label">CAMERA</span><strong id="cameraMode">CHASE</strong><span class="key-hint">C TO CHANGE</span></div><div class="hud-tip" id="hudTip">TWO-WAY ROAD <span>/</span> KEEP RIGHT&nbsp;&nbsp; WASD <span>/</span> DRIVE&nbsp;&nbsp; SPACE <span>/</span> HANDBRAKE&nbsp;&nbsp; R <span>/</span> RESET</div><button id="hudPause" class="icon-button small" aria-label="Pause game">Ⅱ</button></div>
       </section>
       <section id="pauseScreen" class="overlay hidden">
         <div class="pause-card"><div class="eyebrow"><span>RYNX / SESSION</span></div><h2>TAKE A<br /><em>BREATHER.</em></h2><p>Your road will be here.</p><button id="resumeBtn" class="primary-button"><span>RESUME DRIVE</span><b>↗</b></button><button id="resetBtn" class="text-button">RESTART RUN <span>↻</span></button></div>
@@ -53,7 +53,7 @@
       <div class="impact-flash" id="impactFlash" aria-hidden="true"></div>
       <footer class="corner-note"><span>RYNX</span><span>TAKE THE SCENIC ROUTE</span></footer>
     </main>
-    <script type="module" src="/src/game.js"></script>
+    <script type="module" src="/src/game.js?v=20261230-startup-fix"></script>
   </body>
 </html>
 

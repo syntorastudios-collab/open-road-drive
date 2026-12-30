@@ -2,7 +2,7 @@
 
 RYNX is a browser-based countryside driving game built with Three.js. It has a two-way road with double yellow center lines, traffic in both directions, and a different winding route each session. Signed scenic exits branch away from the main road and rejoin it. The landscape includes rolling terrain, forests, shrubs, rocks, atmospheric sky and clouds, and a custom red sports car.
 
-Choose **Free Drive** or **Police Pursuit** on the start screen. Pursuit mode puts flashing police cars in front of and behind the player; they move to keep up with the chase.
+Choose **Free Drive** or **Police Pursuit** on the start screen. Pursuit mode sends flashing police cars from ahead and behind. They drive faster than the player and steer toward the player's lane to intercept.
 
 To take a signed exit, steer toward its branch as you reach the split. The branch follows its own curve before returning to the main road.
 

@@ -2,6 +2,8 @@
 
 RYNX is a browser-based countryside driving game built with Three.js. It uses a procedural winding road and rolling terrain, layered hills, forests, shrubs, rocks, atmospheric sky and clouds, a custom red sports car, and moving traffic.
 
+Choose **Free Drive** or **Police Pursuit** on the start screen. Pursuit mode puts flashing police cars in front of and behind the player; they move to keep up with the chase.
+
 ## Run it locally
 
 Serve this folder with any static web server. For example, with Python installed:
@@ -23,6 +25,8 @@ Then open `http://localhost:4173` in a modern browser. Three.js is loaded from e
 - **Esc** pause or resume
 
 Traffic collisions damage the car. The health bar drains on impact; at 0%, the car stops until reset with **R** or the reset button.
+
+Runs are scored from distance, top speed, and pursuit time. The top five runs are saved in the browser's local storage, so the scoreboard is local to that browser.
 
 Touch controls appear on small screens and touch devices.
 

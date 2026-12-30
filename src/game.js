@@ -15,6 +15,7 @@ const ui = {
   healthFill: document.querySelector('#healthFill'), impact: document.querySelector('#impactFlash'),
   modeText: document.querySelector('#modeText'), liveScore: document.querySelector('#liveScore'),
   leaderboard: document.querySelector('#leaderboardList'), personalBest: document.querySelector('#personalBest'),
+  levelStatus: document.querySelector('#levelStatus'), weatherStatus: document.querySelector('#weatherStatus'),
 };
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -54,7 +55,8 @@ const mats = {
   rock: new THREE.MeshStandardMaterial({ color: '#817f6e', roughness: 1 }),
 };
 
-const routeRandom = seeded(Date.now() ^ Math.floor(Math.random() * 0xffffffff));
+// Fixed route seed makes every run feel familiar and keeps scenery reproducible.
+const routeRandom = seeded(982145);
 const routePoints = [{ z: 620, x: 0 }];
 let routeX = 0, routeHeading = 0;
 for (let i = 1; i < 106; i++) {
@@ -304,6 +306,19 @@ for (const x of [-0.99, 0.99]) for (const z of [-1.45, 1.5]) {
 }
 scene.add(car);
 
+// Soft contact shadows add weight without the cost of a full-screen AO pass.
+const shadowCanvas = document.createElement('canvas'); shadowCanvas.width = shadowCanvas.height = 128;
+const shadowContext = shadowCanvas.getContext('2d');
+const shadowGradient = shadowContext.createRadialGradient(64, 64, 8, 64, 64, 62);
+shadowGradient.addColorStop(0, 'rgba(10,14,12,.56)'); shadowGradient.addColorStop(.42, 'rgba(10,14,12,.28)'); shadowGradient.addColorStop(1, 'rgba(10,14,12,0)');
+shadowContext.fillStyle = shadowGradient; shadowContext.fillRect(0, 0, 128, 128);
+const shadowTexture = new THREE.CanvasTexture(shadowCanvas);
+function addContactShadow(parent, width, length) {
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, length), new THREE.MeshBasicMaterial({ map: shadowTexture, transparent: true, depthWrite: false, opacity: .76 }));
+  mesh.rotation.x = -Math.PI / 2; mesh.position.y = -.12; parent.add(mesh); return mesh;
+}
+addContactShadow(car, 3.5, 5.6);
+
 function makeTrafficCar(color) {
   const vehicle = new THREE.Group();
   const paint = new THREE.MeshPhysicalMaterial({ color, metalness: 0.38, roughness: 0.32, clearcoat: 0.7 });
@@ -358,7 +373,7 @@ const policeCars = [
   { ...makePoliceCar(), role: 'behind', offset: 64, laneOffset: -1.65, pincer: 1.2, z: 116, pulse: 2.8 },
   { ...makePoliceCar(), role: 'behind', offset: 148, laneOffset: 3.2, pincer: -3.1, z: 211, pulse: 4.2 },
 ];
-for (const police of policeCars) { police.group.visible = false; scene.add(police.group); }
+for (const police of policeCars) { police.group.visible = false; scene.add(police.group); police.shadow = addContactShadow(police.group, 3.5, 5.6); }
 
 // Small roadside stones, placed deterministically along the route.
 const rocks = new THREE.Group();
@@ -388,7 +403,33 @@ for (let i = 0; i < 26; i++) {
 scene.add(clouds);
 
 const laneHome = 2.25;
-const state = { started: false, paused: false, immobilized: false, pursuit: false, activeBranch: null, speed: 0, distance: 0, positionZ: 0, lane: laneHome, steer: 0, heading: 0, cameraIndex: 0, handbrake: false, health: 100, collisionCooldown: 0, hitFlash: 0, maxSpeedKmh: 0, pursuitTime: 0, runRecorded: false };
+const state = { started: false, paused: false, immobilized: false, pursuit: false, activeBranch: null, speed: 0, distance: 0, positionZ: 0, lane: laneHome, steer: 0, heading: 0, cameraIndex: 0, handbrake: false, health: 100, collisionCooldown: 0, hitFlash: 0, maxSpeedKmh: 0, pursuitTime: 0, runRecorded: false, visualLevel: 7, rain: false };
+const rainCount = window.innerWidth < 700 ? 260 : 620;
+const rainPositions = new Float32Array(rainCount * 6);
+const rainGeometry = new THREE.BufferGeometry(); rainGeometry.setAttribute('position', new THREE.BufferAttribute(rainPositions, 3));
+const rain = new THREE.LineSegments(rainGeometry, new THREE.LineBasicMaterial({ color: '#c9d9df', transparent: true, opacity: .32 }));
+rain.visible = false; scene.add(rain);
+const rainRandom = seeded(3117);
+for (let i = 0; i < rainCount; i++) {
+  const n = i * 6; rainPositions[n] = (rainRandom() - .5) * 54; rainPositions[n + 1] = rainRandom() * 32; rainPositions[n + 2] = -rainRandom() * 72;
+  rainPositions[n + 3] = rainPositions[n] - .12; rainPositions[n + 4] = rainPositions[n + 1] - 1.1; rainPositions[n + 5] = rainPositions[n + 2] - .28;
+}
+rainGeometry.attributes.position.needsUpdate = true; rainGeometry.computeBoundingSphere();
+function setVisualLevel(level) {
+  state.visualLevel = THREE.MathUtils.clamp(level, 0, 9);
+  ui.levelStatus.textContent = `LEVEL ${state.visualLevel}`;
+  // Higher levels bring in richer atmosphere and weather; controls remain responsive on low-end devices.
+  renderer.toneMappingExposure = 1.08 + state.visualLevel * .012;
+  scene.fog.density = .00135 + state.visualLevel * .000045;
+  sun.intensity = 2.65 + state.visualLevel * .055;
+  rain.visible = state.rain && state.visualLevel >= 4;
+  toast(`VISUAL LEVEL ${state.visualLevel}`);
+}
+function toggleWeather() {
+  state.rain = !state.rain; rain.visible = state.rain && state.visualLevel >= 4;
+  ui.weatherStatus.textContent = state.rain ? 'RAIN' : 'DRY';
+  toast(state.rain ? 'RAIN ON · ROAD CONDITIONS WET' : 'RAIN OFF · ROAD DRYING');
+}
 const cameraModes = ['CHASE', 'HOOD'];
 const keys = new Set();
 const touch = { left: false, right: false, accelerate: false, brake: false, handbrake: false };
@@ -513,6 +554,8 @@ window.addEventListener('keydown', event => {
   if (code === 'Escape') state.paused ? resumeGame() : pauseGame();
   if (code === 'KeyC' && !event.repeat) changeCamera();
   if (code === 'KeyR' && !event.repeat) resetCar();
+  if (code === 'KeyT' && !event.repeat) toggleWeather();
+  if (/^Digit[0-9]$/.test(code) && !event.repeat) setVisualLevel(Number(code.slice(-1)));
   if (code === 'Enter' && !state.started) startDrive();
 });
 window.addEventListener('keyup', event => keys.delete(event.code));
@@ -658,6 +701,15 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.04);
   updateDrive(dt);
   sky.position.copy(camera.position);
+  if (rain.visible) {
+    const positions = rainGeometry.attributes.position.array;
+    for (let i = 0; i < rainCount; i++) {
+      const n = i * 6; positions[n + 1] -= dt * (30 + Math.abs(state.speed) * .18); positions[n + 4] = positions[n + 1] - 1.1;
+      if (positions[n + 1] < -1) { positions[n] = (rainRandom() - .5) * 54; positions[n + 1] = 25 + rainRandom() * 10; positions[n + 2] = -rainRandom() * 72; positions[n + 3] = positions[n] - .12; positions[n + 5] = positions[n + 2] - .28; }
+    }
+    rain.position.copy(camera.position);
+    rainGeometry.attributes.position.needsUpdate = true; rainGeometry.computeBoundingSphere();
+  }
   if (state.started && !state.paused) {
     const z = car.position.z;
     const shift = roadCenter(z) - camera.position.x;
